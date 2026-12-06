@@ -623,12 +623,7 @@
     });
 
     /* ── Add to Cart ── */
-    function getCSRFToken() {
-      const c = document.cookie.split(';').find(c => c.trim().startsWith('csrftoken='));
-      return c ? c.trim().split('=')[1] : '';
-    }
-
-    document.querySelectorAll('.add-to-cart-btn:not([disabled])').forEach(btn => {
+document.querySelectorAll('.add-to-cart-btn:not([disabled])').forEach(btn => {
       btn.addEventListener('click', function() {
         const seedId   = this.getAttribute('data-seed-id');
         const input    = document.getElementById(`quantity-${seedId}`);
@@ -648,7 +643,7 @@
 
         fetch(`/cart/add/${seedId}/`, {
           method: 'POST',
-          headers: { 'X-CSRFToken': getCSRFToken(), 'Content-Type': 'application/json' },
+          headers: { 'X-CSRFToken': form.querySelector('[name=csrfmiddlewaretoken]').value, 'Content-Type': 'application/json' },
           body: JSON.stringify({ quantity })
         })
         .then(r => r.json())
