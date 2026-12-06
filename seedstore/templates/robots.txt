@@ -1,19 +1,12 @@
 User-agent: *
-Disallow: /admin/
-Disallow: /django-admin/
+Disallow: /accounts/
 Disallow: /cart/
-Disallow: /orders/
-Disallow: /accounts/login/
-Disallow: /accounts/register/
-Disallow: /accounts/reset-password/
-Disallow: /phonepe/
-Disallow: /parse-order-data/
+Disallow: /order/
+Disallow: /adminpanel/
+Disallow: /admin/
 
-# Allow product and informational pages
 Allow: /seeds/
-Allow: /seeds/privacy-policy/
-Allow: /seeds/terms-conditions/
-Allow: /seeds/shipping/
-Allow: /seeds/refund/
+Allow: /products/
+Allow: /
 
 Sitemap: https://hasafarm.com/sitemap.xml
