@@ -2,7 +2,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Order Confirmation</title>
+    <title>Order Status</title>
     <style>
         body {
             font-family: Arial, sans-serif;
@@ -22,9 +22,7 @@
             text-align: center;
         }
 
-        h1 {
-            color: #28a745;
-        }
+        h1 { margin-bottom: 10px; }
 
         p {
             font-size: 16px;
@@ -34,7 +32,8 @@
 
         .btn {
             display: inline-block;
-            margin-top: 25px;
+            margin-top: 15px;
+            margin-right: 8px;
             padding: 12px 24px;
             background: #28a745;
             color: white;
@@ -43,84 +42,111 @@
             font-weight: bold;
         }
 
-        .btn-secondary {
-            background: #6c757d;
-        }
+        .btn-secondary { background: #6c757d; }
+        .btn-danger    { background: #dc3545; }
 
-        .error {
-            color: red;
-            font-weight: bold;
-            font-size: 18px;
-        }
+        .error { color: red; font-weight: bold; font-size: 18px; }
 
-        .alert-warning {
-            background-color: #fff3cd;
-            padding: 12px;
+        .alert {
+            padding: 14px;
             margin: 20px 0;
             border-radius: 5px;
-            border: 1px solid #ffeeba;
-            color: #856404;
         }
 
         .alert-success {
             background-color: #d4edda;
-            padding: 12px;
-            margin: 20px 0;
-            border-radius: 5px;
             border: 1px solid #c3e6cb;
             color: #155724;
         }
 
-        @media (max-width: 600px) {
-            body {
-                padding: 20px 10px;
-            }
+        .alert-warning {
+            background-color: #fff3cd;
+            border: 1px solid #ffeeba;
+            color: #856404;
+        }
 
-            .box {
-                padding: 20px;
-            }
+        .alert-danger {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 20px 10px; }
+            .box  { padding: 20px; }
         }
     </style>
 </head>
 <body>
 <div class="box">
+
     {% if error %}
+        <!-- ── Explicit error passed from the view ── -->
         <h1 class="error">⚠️ Order Not Confirmed</h1>
         <p class="error">{{ error }}</p>
 
         {% if order and order.payment_status != "Paid" %}
             <p>Your payment status is: <strong>{{ order.payment_status }}</strong></p>
-            <p>📨 A confirmation email will be sent to you once the payment is fully verified.</p>
+            <p>📨 A confirmation email will be sent once the payment is fully verified.</p>
             <a href="{% url 'retry_payment' order.phonepe_order_id %}" class="btn">Retry Payment</a>
         {% endif %}
 
-
         <a href="{% url 'home' %}" class="btn btn-secondary">Return to Home</a>
-    {% else %}
-        <h1>✅ Order Confirmed!</h1>
 
-        {% if pending %}
-            <div class="alert-warning">
-                ✅ Your payment is successful and currently being verified.<br>
-                No action is needed. You will receive a confirmation email shortly.<br><br>
-                If it stays pending for too long, please <a href="mailto:contact@hasafarm.com">contact us</a>.
-            </div>
-        {% else %}
-            <div class="alert-success">
-                ✅ Payment received successfully. Your order is being processed.
-            </div>
-        {% endif %}
+    {% elif cancelled %}
+        <!-- ── Payment was cancelled by the user ── -->
+        <h1 style="color:#dc3545;">❌ Payment Cancelled</h1>
+        <div class="alert alert-danger">
+            Your payment for Order <strong>#{{ order.phonepe_order_id }}</strong> was cancelled.<br>
+            <strong>No amount has been charged.</strong> If you see any charge on your account,
+            it will be automatically refunded within 5–7 business days.
+        </div>
+        <p>Would you like to try again?</p>
+        <a href="{% url 'view_cart' %}" class="btn btn-danger">Back to Cart</a>
+        <a href="{% url 'home' %}" class="btn btn-secondary">Return to Home</a>
+
+    {% elif failed %}
+        <!-- ── Payment failed ── -->
+        <h1 style="color:#dc3545;">❌ Payment Failed</h1>
+        <div class="alert alert-danger">
+            Your payment for Order <strong>#{{ order.phonepe_order_id }}</strong> could not be completed.<br>
+            <strong>No amount has been charged.</strong> If you see any charge on your account,
+            it will be automatically refunded within 5–7 business days.
+        </div>
+        <p>Please try again or contact us if the issue persists.</p>
+        <a href="{% url 'retry_payment' order.phonepe_order_id %}" class="btn btn-danger">Retry Payment</a>
+        <a href="{% url 'home' %}" class="btn btn-secondary">Return to Home</a>
+
+    {% elif pending %}
+        <!-- ── Payment initiated but not yet confirmed ── -->
+        <h1 style="color:#856404;">⏳ Payment Pending</h1>
+        <div class="alert alert-warning">
+            Your payment is currently being verified. No action is needed from your side.<br>
+            You will receive a confirmation email shortly.<br><br>
+            If this stays pending for too long, please
+            <a href="mailto:contact@hasafarm.com">contact us</a>.
+        </div>
+        <p>Order ID: <strong>{{ order.phonepe_order_id }}</strong></p>
+        <a href="{% url 'home' %}" class="btn btn-secondary">Return to Home</a>
+
+    {% else %}
+        <!-- ── Payment confirmed and paid ── -->
+        <h1 style="color:#28a745;">✅ Order Confirmed!</h1>
+        <div class="alert alert-success">
+            ✅ Payment received successfully. Your order is being processed.
+        </div>
 
         <p>Thank you <strong>{{ order.full_name }}</strong> for shopping with us.</p>
-        <p>Your order ID is <strong>{{ order.phonepe_order_id }}</strong></p>
-        <p>We’ve sent a confirmation email to <strong>{{ order.email }}</strong></p>
-        <p>We’ll ship your items to:</p>
+        <p>Order ID: <strong>{{ order.phonepe_order_id }}</strong></p>
+        <p>We've sent a confirmation email to <strong>{{ order.email }}</strong></p>
+        <p>Shipping to:</p>
         <p>{{ order.address|linebreaks }}</p>
         <p>Amount Paid: ₹{{ order.total_amount }}</p>
-        <p>Your order will be shipped via India Post. Delivery may take 5–7 working days depending on your location.</p>
+        <p>Your order will be shipped via India Post. Delivery may take 5–7 working days.</p>
 
         <a href="{% url 'home' %}" class="btn">Return to Home</a>
     {% endif %}
+
 </div>
 </body>
 </html>

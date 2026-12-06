@@ -495,7 +495,9 @@ def order_success(request, phonepe_order_id):
 
     if order.payment_status != "Paid":
         status_info = _check_phonepe_payment_status(phonepe_order_id)
+
         if status_info["success"]:
+            # ── Payment completed ─────────────────────────────────────────────
             updated = False
             try:
                 with transaction.atomic():
@@ -514,9 +516,46 @@ def order_success(request, phonepe_order_id):
                 order.refresh_from_db()
                 _send_order_status_emails(order, "Paid")
 
+        else:
+            # ── Payment cancelled or failed ───────────────────────────────────
+            raw_state = (status_info.get("state") or "").upper()
+            if raw_state in ("CANCELLED", "FAILED"):
+                new_status = "Cancelled" if raw_state == "CANCELLED" else "Failed"
+                try:
+                    with transaction.atomic():
+                        order = Order.objects.select_for_update().get(id=order.id)
+                        if order.payment_status not in ("Paid", "Cancelled", "Failed"):
+                            # Restore stock before marking cancelled/failed
+                            for item in order.cart_items:
+                                try:
+                                    from products.models import Seed
+                                    seed = Seed.objects.get(id=item["id"])
+                                    seed.stock += int(item.get("quantity", 1))
+                                    seed.save()
+                                except Exception as stock_err:
+                                    logger.warning(
+                                        "⚠️ Could not restore stock for item %s on order #%s: %s",
+                                        item.get("id"), order.id, stock_err
+                                    )
+                            order.payment_status = new_status
+                            order.save(update_fields=["payment_status"])
+                            logger.info(
+                                "🚫 Order #%s marked %s via order_success page (PhonePe state=%s)",
+                                order.id, new_status, raw_state,
+                            )
+                            _send_order_status_emails(order, new_status)
+                except Exception as e:
+                    logger.error(
+                        "❌ DB update failed marking %s for order #%s: %s",
+                        new_status, order.id, e,
+                    )
+                order.refresh_from_db()
+
     return render(request, "cart/order_success.html", {
         "order": order,
-        "pending": order.payment_status != "Paid",
+        "pending":   order.payment_status == "Pending",
+        "cancelled": order.payment_status == "Cancelled",
+        "failed":    order.payment_status == "Failed",
     })
 
 def _check_phonepe_payment_status(order_id):
