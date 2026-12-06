@@ -1,4 +1,6 @@
 from django.contrib import admin
+from django.contrib.sitemaps.views import sitemap
+from products.sitemaps import SeedSitemap, StaticSitemap
 from django.views.generic import TemplateView
 from django.urls import path, include
 
@@ -9,7 +11,14 @@ from products.views import home_redirect
 from django.conf import settings
 from django.conf.urls.static import static
 
+
+sitemaps = {
+    "seeds": SeedSitemap,
+    "static": StaticSitemap,
+}
+
 urlpatterns = [
+    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='django.contrib.sitemaps.views.sitemap'),
     path('', home_redirect, name='home'),
     path('robots.txt', TemplateView.as_view(template_name='robots.txt', content_type='text/plain'), name='robots'),
 
